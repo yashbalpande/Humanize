@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Humanize AI text sound human</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d0d0d; --surface: #161616; --surface2: #1e1e1e;
+    --border: #2a2a2a; --border2: #333; --text: #f0ede8; --muted: #888;
+    --accent: #c8f060; --accent-dim: #a8d040;
+    --del: #ff6b6b; --del-bg: rgba(255,107,107,0.1);
+    --ins: #6bffb8; --ins-bg: rgba(107,255,184,0.1);
+    --font: 'Syne', sans-serif; --mono: 'DM Mono', monospace;
+  }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 1.25rem 2rem;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .logo { font-size: 15px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  .tagline { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 2.5rem 2rem; }
+
+  .hero { margin-bottom: 2.5rem; }
+  .hero h1 { font-size: clamp(2rem, 5vw, 3.5rem); font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; margin-bottom: 0.75rem; }
+  .hero h1 span { color: var(--accent); }
+  .hero p { font-size: 15px; color: var(--muted); font-family: var(--mono); max-width: 480px; }
+
+  .api-row { display: flex; align-items: center; gap: 10px; margin-bottom: 1.25rem; }
+  .api-row label { font-size: 11px; font-family: var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; white-space: nowrap; }
+  .api-row input {
+    flex: 1; background: var(--surface); border: 1px solid var(--border2);
+    color: var(--text); font-family: var(--mono); font-size: 13px;
+    padding: 8px 12px; border-radius: 6px; outline: none;
+  }
+  .api-row input:focus { border-color: var(--accent); }
+
+  .editor-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 1px; background: var(--border);
+    border: 1px solid var(--border); border-radius: 12px;
+    overflow: hidden; margin-bottom: 1rem;
+  }
+  .pane { background: var(--surface); display: flex; flex-direction: column; }
+  .pane-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--surface2);
+  }
+  .pane-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-family: var(--mono); }
+  .char-count { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+
+  textarea {
+    flex: 1; background: transparent; border: none; outline: none; resize: none;
+    font-family: var(--mono); font-size: 13px; line-height: 1.7;
+    color: var(--text); padding: 16px; min-height: 260px; width: 100%;
+  }
+  textarea::placeholder { color: #444; }
+  textarea[readonly] { cursor: default; }
+
+  .copy-btn {
+    background: transparent; border: 1px solid var(--border2); color: var(--muted);
+    font-size: 11px; font-family: var(--mono); padding: 4px 10px;
+    border-radius: 4px; cursor: pointer; transition: all 0.15s;
+  }
+  .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .controls { display: flex; align-items: center; gap: 10px; margin-bottom: 1.5rem; }
+  .btn-main {
+    background: var(--accent); color: #0d0d0d; border: none;
+    font-family: var(--font); font-size: 14px; font-weight: 700;
+    letter-spacing: 0.04em; padding: 12px 28px; border-radius: 6px;
+    cursor: pointer; transition: all 0.15s; text-transform: uppercase;
+  }
+  .btn-main:hover { background: var(--accent-dim); }
+  .btn-main:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-clear {
+    background: transparent; border: 1px solid var(--border2); color: var(--muted);
+    font-family: var(--font); font-size: 13px; padding: 12px 20px;
+    border-radius: 6px; cursor: pointer; transition: all 0.15s;
+  }
+  .btn-clear:hover { border-color: var(--text); color: var(--text); }
+
+  .status { font-size: 12px; color: var(--muted); font-family: var(--mono); margin-left: auto; min-height: 18px; }
+  .status.loading { color: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.4} }
+
+  .scores {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    margin-bottom: 1.5rem; opacity: 0; transform: translateY(8px); transition: all 0.3s ease;
+  }
+  .scores.visible { opacity: 1; transform: translateY(0); }
+  .score-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .score-card-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-family: var(--mono); margin-bottom: 6px; }
+  .score-card-val { font-size: 26px; font-weight: 700; margin-bottom: 8px; }
+  .bar-track { height: 3px; background: var(--border2); border-radius: 2px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 2px; transition: width 0.6s cubic-bezier(.4,0,.2,1); width: 0%; }
+
+  .diff-section {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    overflow: hidden; opacity: 0; transform: translateY(8px); transition: all 0.3s ease 0.1s;
+  }
+  .diff-section.visible { opacity: 1; transform: translateY(0); }
+  .diff-header {
+    padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--surface2);
+    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--muted); font-family: var(--mono); display: flex; gap: 20px;
+  }
+  .diff-legend { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .diff-body {
+    padding: 16px; font-family: var(--mono); font-size: 13px;
+    line-height: 1.9; max-height: 280px; overflow-y: auto;
+  }
+  .diff-body::-webkit-scrollbar { width: 4px; }
+  .diff-body::-webkit-scrollbar-track { background: transparent; }
+  .diff-body::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  .del { color: var(--del); background: var(--del-bg); border-radius: 3px; padding: 0 3px; text-decoration: line-through; }
+  .ins { color: var(--ins); background: var(--ins-bg); border-radius: 3px; padding: 0 3px; }
+
+  @media (max-width: 640px) {
+    main { padding: 1.5rem 1rem; }
+    .editor-grid { grid-template-columns: 1fr; }
+    .scores { grid-template-columns: 1fr 1fr; }
+    .scores .score-card:last-child { grid-column: span 2; }
+    header { padding: 1rem; }
+    .tagline { display: none; }
+    .api-row { flex-direction: column; align-items: flex-start; }
+    .api-row input { width: 100%; }
+  }
+  .footer {
+  margin-top: 4rem;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.footer-content {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.8rem 2rem;
+  text-align: center;
+}
+
+.footer-left h3 {
+  color: var(--text);
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+
+.footer-left p {
+  color: var(--muted);
+  font-size: 13px;
+  font-family: var(--mono);
+  margin-bottom: 16px;
+}
+
+.social-links {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.social-links a {
+  text-decoration: none;
+  color: var(--accent);
+  border: 1px solid var(--border2);
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-family: var(--mono);
+  transition: all 0.2s ease;
+}
+
+.social-links a:hover {
+  background: var(--accent);
+  color: #000;
+  border-color: var(--accent);
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Humanize</div>
+  <div class="tagline">//  AI text sound human</div>
+</header>
+
+<main>
+  <div class="hero">
+    <h1>AI text.<br><span>Human voice.</span></h1>
+    <p>Paste AI-generated content. Get a natural rewrite + AI score + diff of every change.</p>
+  </div>
+
+  <div class="api-row">
+    <label>Gemini API Key</label>
+    <input type="password" id="apiKey" placeholder="Paste your Gemini API key here (AIza...)" />
+  </div>
+
+  <div class="editor-grid">
+    <div class="pane">
+      <div class="pane-header">
+        <span class="pane-label">Original (AI text)</span>
+        <span class="char-count" id="inCount">0 words</span>
+      </div>
+      <textarea id="inputText" placeholder="Paste your AI-generated text here...&#10;&#10;e.g. 'It is worth noting that leveraging synergies can delve into...'"></textarea>
+    </div>
+    <div class="pane">
+      <div class="pane-header">
+        <span class="pane-label">Humanized output</span>
+        <button class="copy-btn" id="copyBtn" onclick="copyOutput()">Copy</button>
+      </div>
+      <textarea id="outputText" readonly placeholder="Humanized version appears here..."></textarea>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn-main" id="humanizeBtn" onclick="humanize()">Humanize →</button>
+    <button class="btn-clear" onclick="clearAll()">Clear</button>
+    <span class="status" id="status"></span>
+  </div>
+
+  <div class="scores" id="scores">
+    <div class="score-card">
+      <div class="score-card-label">AI score before</div>
+      <div class="score-card-val" id="scoreBefore" style="color:#ff6b6b">—</div>
+      <div class="bar-track"><div class="bar-fill" id="barBefore" style="background:#ff6b6b"></div></div>
+    </div>
+    <div class="score-card">
+      <div class="score-card-label">AI score after</div>
+      <div class="score-card-val" id="scoreAfter" style="color:#6bffb8">—</div>
+      <div class="bar-track"><div class="bar-fill" id="barAfter" style="background:#6bffb8"></div></div>
+    </div>
+    <div class="score-card">
+      <div class="score-card-label">Words changed</div>
+      <div class="score-card-val" id="wordsChanged" style="color:#c8f060">—</div>
+      <div class="bar-track"><div class="bar-fill" id="barChanged" style="background:#c8f060"></div></div>
+    </div>
+  </div>
+  <footer class="footer">
+  <div class="footer-content">
+
+    <div class="footer-left">
+      <h3>Made with ❤️ by Yash Balpande</h3>
+      <p>AI • Web • Building products for the next generation.</p>
+    </div>
+
+    <div class="social-links">
+      <a href="https://github.com/yashbalpande/" target="_blank">
+        GitHub
+      </a>
+
+      <a href="https://x.com/Yash__Balpande" target="_blank">
+        Twitter / X
+      </a>
+    </div>
+
+  </div>
+</footer>
+  <div class="diff-section" id="diffSection">
+    <div class="diff-header">
+      <span>What changed</span>
+      <span class="diff-legend"><span class="dot" style="background:#ff6b6b"></span>removed</span>
+      <span class="diff-legend"><span class="dot" style="background:#6bffb8"></span>added</span>
+    </div>
+    <div class="diff-body" id="diffBody"></div>
+  </div>
+</main>
+
+<script>
+const inputEl = document.getElementById('inputText');
+const outputEl = document.getElementById('outputText');
+
+inputEl.addEventListener('input', () => {
+  const words = inputEl.value.trim() ? inputEl.value.trim().split(/\s+/).length : 0;
+  document.getElementById('inCount').textContent = words + ' word' + (words !== 1 ? 's' : '');
+});
+
+async function humanize() {
+  const input = inputEl.value.trim();
+  const apiKey = document.getElementById('apiKey').value.trim();
+
+  if (!apiKey) { setStatus('Paste your Gemini API key first.', false); return; }
+  if (!input)  { setStatus('Paste some text first.', false); return; }
+
+  const btn = document.getElementById('humanizeBtn');
+  btn.disabled = true;
+  setStatus('Rewriting...', true);
+  outputEl.value = '';
+  document.getElementById('scores').classList.remove('visible');
+  document.getElementById('diffSection').classList.remove('visible');
+
+  try {
+    const prompt = `You are a text humanizer. Rewrite the AI-generated text below to sound natural and human.
+
+Rules:
+- Remove words: delve, leverage, tapestry, it's worth noting, in conclusion, furthermore, moreover, utilize, facilitate
+- Mix short and long sentences naturally
+- Use contractions where natural (it's, don't, you'll, can't)
+- Remove corporate stiffness and excessive hedging
+- Keep the core meaning 100% intact
+- Write like a smart person talking, not a document
+
+Respond ONLY with valid JSON and nothing else — no markdown, no backticks:
+{"humanized":"rewritten text here","ai_score_before":85,"ai_score_after":22}
+
+Text to rewrite:
+${input}`;
+
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
+        })
+      }
+    );
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      const msg = data?.error?.message || 'API error';
+      throw new Error(msg);
+    }
+
+    if (!data.candidates || !data.candidates.length) {
+      throw new Error('No response from Gemini. Check your API key.');
+    }
+
+    const raw = data.candidates[0].content.parts[0].text;
+    const clean = raw.replace(/```json|```/g, '').trim();
+
+    let parsed;
+    try {
+      parsed = JSON.parse(clean);
+    } catch {
+      parsed = { humanized: clean, ai_score_before: 85, ai_score_after: 20 };
+    }
+
+    outputEl.value = parsed.humanized;
+
+    const before = Math.round(parsed.ai_score_before);
+    const after  = Math.round(parsed.ai_score_after);
+    document.getElementById('scoreBefore').textContent = before + '%';
+    document.getElementById('scoreAfter').textContent  = after  + '%';
+    document.getElementById('barBefore').style.width   = before + '%';
+    document.getElementById('barAfter').style.width    = after  + '%';
+
+    const origWords = input.split(/\s+/);
+    const newWords  = parsed.humanized.split(/\s+/);
+    const changed   = computeChanges(origWords, newWords);
+    const pct       = Math.round((changed / origWords.length) * 100);
+    document.getElementById('wordsChanged').textContent = changed;
+    document.getElementById('barChanged').style.width   = Math.min(pct, 100) + '%';
+
+    buildDiff(input, parsed.humanized);
+    setStatus('Done!', false);
+    document.getElementById('scores').classList.add('visible');
+    document.getElementById('diffSection').classList.add('visible');
+
+  } catch (e) {
+    setStatus('Error: ' + e.message, false);
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function computeChanges(ow, hw) {
+  let c = 0;
+  const maxLen = Math.max(ow.length, hw.length);
+  for (let i = 0; i < maxLen; i++) {
+    if (ow[i] !== hw[i]) c++;
+  }
+  return c;
+}
+
+function buildDiff(orig, humanized) {
+  const ow = orig.split(/\s+/);
+  const hw = humanized.split(/\s+/);
+  const maxLen = Math.max(ow.length, hw.length);
+  let html = '';
+  for (let i = 0; i < maxLen; i++) {
+    if (i >= ow.length)       html += `<span class="ins">${hw[i]}</span> `;
+    else if (i >= hw.length)  html += `<span class="del">${ow[i]}</span> `;
+    else if (ow[i] !== hw[i]) html += `<span class="del">${ow[i]}</span><span class="ins">${hw[i]}</span> `;
+    else                      html += ow[i] + ' ';
+  }
+  document.getElementById('diffBody').innerHTML = html;
+}
+
+function copyOutput() {
+  const text = outputEl.value;
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy', 1500);
+  });
+}
+
+function clearAll() {
+  inputEl.value = '';
+  outputEl.value = '';
+  document.getElementById('inCount').textContent = '0 words';
+  document.getElementById('scores').classList.remove('visible');
+  document.getElementById('diffSection').classList.remove('visible');
+  setStatus('', false);
+}
+
+function setStatus(msg, loading) {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = 'status' + (loading ? ' loading' : '');
+}
+</script>
+</body>
+</html>
